@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
@@ -17,13 +17,16 @@
       <div class="brand">
         <span class="brand-logo">💳</span>
         <div>
-          <h1>Masroofy</h1>
-          <span class="subtitle">Offline Household Ledger</span>
+          <h1 data-i18n="brandName">Masroofy</h1>
+          <span class="subtitle" data-i18n="brandSubtitle">Offline Household Ledger</span>
         </div>
       </div>
-      <div class="status-pill" id="networkBadge" title="Offline-first status">
-        <span class="dot"></span>
-        <span id="networkText">Offline Ready</span>
+      <div class="topbar-actions">
+        <button type="button" class="lang-btn" id="langToggleBtn" data-i18n="langToggleLabel" data-i18n-title="langToggleTitle" title="Switch to Arabic">العربية</button>
+        <div class="status-pill" id="networkBadge" data-i18n-title="networkBadgeTitle" title="Offline-first status">
+          <span class="dot"></span>
+          <span id="networkText">Offline Ready</span>
+        </div>
       </div>
     </header>
 
@@ -32,21 +35,21 @@
       <section class="tab-panel active" id="tab-home">
         <div class="hero-card">
           <div class="hero-top">
-            <span class="hero-label">Total Net Balance</span>
+            <span class="hero-label" data-i18n="totalNetBalance">Total Net Balance</span>
             <span class="currency-pill" id="currencyBadge">EGP</span>
           </div>
           <div class="hero-amount" id="totalBalance">0.00</div>
           <div class="hero-stats">
             <div class="stat-box">
-              <span class="stat-label">This Month Spent</span>
+              <span class="stat-label" data-i18n="monthSpent">This Month Spent</span>
               <span class="stat-val expense" id="monthSpent">0</span>
             </div>
             <div class="stat-box">
-              <span class="stat-label">This Month Income</span>
+              <span class="stat-label" data-i18n="monthIncome">This Month Income</span>
               <span class="stat-val income" id="monthIncome">0</span>
             </div>
             <div class="stat-box">
-              <span class="stat-label">Total Saved</span>
+              <span class="stat-label" data-i18n="totalSaved">Total Saved</span>
               <span class="stat-val savings" id="totalSaved">0</span>
             </div>
           </div>
@@ -58,16 +61,16 @@
 
         <div class="section-card">
           <div class="section-header">
-            <h2>Quick Trivial Log</h2>
-            <span class="hint">1-tap small expenses</span>
+            <h2 data-i18n="quickTrivialLog">Quick Trivial Log</h2>
+            <span class="hint" data-i18n="quickTrivialHint">1-tap small expenses</span>
           </div>
           <div class="quick-chips" id="quickChips"></div>
         </div>
 
         <div class="section-card">
           <div class="section-header">
-            <h2>Recent Activity</h2>
-            <button class="text-btn" data-nav="ledger">See all</button>
+            <h2 data-i18n="recentActivity">Recent Activity</h2>
+            <button class="text-btn" data-nav="ledger" data-i18n="seeAll">See all</button>
           </div>
           <div id="recentTxList" class="tx-list"></div>
         </div>
@@ -77,27 +80,27 @@
       <section class="tab-panel" id="tab-add">
         <div class="section-card">
           <div class="section-header">
-            <h2>Scan Supermarket Receipt</h2>
-            <span class="hint">Carrefour, Oscar, Mahmoud El Far...</span>
+            <h2 data-i18n="scanReceiptTitle">Scan Supermarket Receipt</h2>
+            <span class="hint" data-i18n="scanReceiptHint">Carrefour, Oscar, Mahmoud El Far...</span>
           </div>
-          <p class="muted-text">Supports English &amp; Arabic receipts offline once OCR is cached.</p>
+          <p class="muted-text" data-i18n="scanReceiptDesc">Supports English &amp; Arabic receipts offline once OCR is cached.</p>
           <div class="scan-actions">
             <label class="btn btn-primary btn-full">
-              📷 Take Photo / Choose Receipt
+              <span data-i18n="takePhotoBtn">📷 Take Photo / Choose Receipt</span>
               <input type="file" id="receiptFileInput" accept="image/*" capture="environment" hidden />
             </label>
-            <button type="button" class="btn btn-secondary btn-full" id="togglePasteReceiptBtn">
+            <button type="button" class="btn btn-secondary btn-full" id="togglePasteReceiptBtn" data-i18n="pasteReceiptBtn">
               📋 Paste Receipt or Bank SMS Text
             </button>
           </div>
 
           <div id="pasteReceiptBox" class="hidden" style="margin-top: 10px;">
-            <textarea id="pasteReceiptInput" rows="4" placeholder="Paste receipt text or bank SMS alert here..."></textarea>
-            <button type="button" class="btn btn-primary btn-sm" id="parsePastedBtn" style="margin-top: 6px;">Parse Text</button>
+            <textarea id="pasteReceiptInput" rows="4" data-i18n-placeholder="pastePlaceholder" placeholder="Paste receipt text or bank SMS alert here..."></textarea>
+            <button type="button" class="btn btn-primary btn-sm" id="parsePastedBtn" style="margin-top: 6px;" data-i18n="parseTextBtn">Parse Text</button>
           </div>
 
           <div id="ocrProgressBox" class="progress-box hidden">
-            <span id="ocrStatusText">Processing...</span>
+            <span id="ocrStatusText" data-i18n="processing">Processing...</span>
           </div>
 
           <div id="receiptPreviewBox" class="hidden">
@@ -108,48 +111,48 @@
 
         <div class="section-card">
           <div class="section-header">
-            <h2>Log Expense or Income</h2>
+            <h2 data-i18n="logTxTitle">Log Expense or Income</h2>
           </div>
           <form id="txForm" class="stack-form">
             <div class="segmented" id="txTypeToggle">
-              <button type="button" class="seg-btn active" data-type="expense">Expense</button>
-              <button type="button" class="seg-btn" data-type="income">Income</button>
-              <button type="button" class="seg-btn" data-type="transfer">Transfer</button>
+              <button type="button" class="seg-btn active" data-type="expense" data-i18n="typeExpense">Expense</button>
+              <button type="button" class="seg-btn" data-type="income" data-i18n="typeIncome">Income</button>
+              <button type="button" class="seg-btn" data-type="transfer" data-i18n="typeTransfer">Transfer</button>
             </div>
 
             <div class="form-row">
-              <label>Amount
+              <label><span data-i18n="amountLabel">Amount</span>
                 <input type="number" id="txAmount" step="0.01" min="0.01" required placeholder="0.00" />
               </label>
-              <label>Date
+              <label><span data-i18n="dateLabel">Date</span>
                 <input type="date" id="txDate" required />
               </label>
             </div>
 
             <div class="form-row">
-              <label>Category
+              <label><span data-i18n="categoryLabel">Category</span>
                 <select id="txCategory"></select>
               </label>
-              <label>Account
+              <label><span data-i18n="accountLabel">Account</span>
                 <select id="txAccount"></select>
               </label>
             </div>
 
             <div class="form-row hidden" id="txToAccountRow">
-              <label>To Account
+              <label><span data-i18n="toAccountLabel">To Account</span>
                 <select id="txToAccount"></select>
               </label>
             </div>
 
-            <label>Store / Description
-              <input type="text" id="txMerchant" placeholder="e.g., Carrefour, Metro ticket, Coffee..." />
+            <label><span data-i18n="merchantLabel">Store / Description</span>
+              <input type="text" id="txMerchant" data-i18n-placeholder="merchantPlaceholder" placeholder="e.g., Carrefour, Metro ticket, Coffee..." />
             </label>
 
-            <label>Note (optional)
-              <input type="text" id="txNote" placeholder="Details or household member" />
+            <label><span data-i18n="noteLabel">Note (optional)</span>
+              <input type="text" id="txNote" data-i18n-placeholder="notePlaceholder" placeholder="Details or household member" />
             </label>
 
-            <button type="submit" class="btn btn-primary btn-full">Save Transaction</button>
+            <button type="submit" class="btn btn-primary btn-full" data-i18n="saveTxBtn">Save Transaction</button>
           </form>
         </div>
       </section>
@@ -158,56 +161,52 @@
       <section class="tab-panel" id="tab-bills">
         <div class="section-card">
           <div class="section-header">
-            <h2>Monthly Recurring Bills</h2>
-            <button class="btn btn-sm btn-secondary" id="toggleAddBillBtn">+ Add Bill</button>
+            <h2 data-i18n="billsTitle">Monthly Recurring Bills</h2>
+            <button class="btn btn-sm btn-secondary" id="toggleAddBillBtn" data-i18n="addBillBtn">+ Add Bill</button>
           </div>
           <form id="billForm" class="stack-form hidden" style="margin-bottom: 12px;">
             <div class="form-row">
-              <label>Bill Name
-                <input type="text" id="billName" required placeholder="Rent, Car Installment, WE Internet..." />
+              <label><span data-i18n="billNameLabel">Bill Name</span>
+                <input type="text" id="billName" required data-i18n-placeholder="billNamePlaceholder" placeholder="Rent, Car Installment, WE Internet..." />
               </label>
-              <label>Amount
+              <label><span data-i18n="amountLabel">Amount</span>
                 <input type="number" id="billAmount" step="0.01" min="1" required placeholder="0.00" />
               </label>
             </div>
             <div class="form-row">
-              <label>Due Day (1–28)
+              <label><span data-i18n="dueDayLabel">Due Day (1–28)</span>
                 <input type="number" id="billDueDay" min="1" max="28" value="1" required />
               </label>
-              <label>Category
-                <select id="billCategory">
-                  <option value="rent_installments">Rent &amp; Installments</option>
-                  <option value="utilities">Utilities &amp; Bills</option>
-                  <option value="telecom">Mobile &amp; Internet</option>
-                </select>
+              <label><span data-i18n="categoryLabel">Category</span>
+                <select id="billCategory"></select>
               </label>
             </div>
-            <label>Pay From Account
+            <label><span data-i18n="payFromAccountLabel">Pay From Account</span>
               <select id="billAccount"></select>
             </label>
-            <button type="submit" class="btn btn-primary btn-sm">Save Monthly Bill</button>
+            <button type="submit" class="btn btn-primary btn-sm" data-i18n="saveBillBtn">Save Monthly Bill</button>
           </form>
           <div id="billsList" class="stack-list"></div>
         </div>
 
         <div class="section-card">
           <div class="section-header">
-            <h2>Savings Goals</h2>
-            <button class="btn btn-sm btn-secondary" id="toggleAddGoalBtn">+ New Goal</button>
+            <h2 data-i18n="goalsTitle">Savings Goals</h2>
+            <button class="btn btn-sm btn-secondary" id="toggleAddGoalBtn" data-i18n="newGoalBtn">+ New Goal</button>
           </div>
           <form id="goalForm" class="stack-form hidden" style="margin-bottom: 12px;">
-            <label>Goal Name
-              <input type="text" id="goalName" required placeholder="Emergency Fund, New Fridge, Travel..." />
+            <label><span data-i18n="goalNameLabel">Goal Name</span>
+              <input type="text" id="goalName" required data-i18n-placeholder="goalNamePlaceholder" placeholder="Emergency Fund, New Fridge, Travel..." />
             </label>
             <div class="form-row">
-              <label>Target Amount
+              <label><span data-i18n="targetAmountLabel">Target Amount</span>
                 <input type="number" id="goalTarget" step="0.01" min="1" required placeholder="10000" />
               </label>
-              <label>Already Saved
+              <label><span data-i18n="alreadySavedLabel">Already Saved</span>
                 <input type="number" id="goalCurrent" step="0.01" min="0" value="0" />
               </label>
             </div>
-            <button type="submit" class="btn btn-primary btn-sm">Create Savings Goal</button>
+            <button type="submit" class="btn btn-primary btn-sm" data-i18n="createGoalBtn">Create Savings Goal</button>
           </form>
           <div id="goalsList" class="stack-list"></div>
         </div>
@@ -217,17 +216,17 @@
       <section class="tab-panel" id="tab-advisor">
         <div class="section-card">
           <div class="section-header">
-            <h2>Household Organizer</h2>
-            <span class="hint">Acts only with your permission</span>
+            <h2 data-i18n="advisorTitle">Household Organizer</h2>
+            <span class="hint" data-i18n="advisorHint">Acts only with your permission</span>
           </div>
-          <p class="muted-text">Review suggestions below. Nothing changes unless you tap <strong>Approve</strong>.</p>
+          <p class="muted-text" data-i18n-html="advisorDesc">Review suggestions below. Nothing changes unless you tap <strong>Approve</strong>.</p>
           <div id="advisorList" class="stack-list"></div>
         </div>
 
         <div class="section-card">
           <div class="section-header">
-            <h2>Monthly Category Budgets</h2>
-            <span class="hint">Tap limit to edit</span>
+            <h2 data-i18n="budgetsTitle">Monthly Category Budgets</h2>
+            <span class="hint" data-i18n="budgetsHint">Tap limit to edit</span>
           </div>
           <div id="budgetsList" class="stack-list"></div>
         </div>
@@ -237,12 +236,12 @@
       <section class="tab-panel" id="tab-ledger">
         <div class="section-card">
           <div class="section-header">
-            <h2>Transaction Ledger</h2>
+            <h2 data-i18n="ledgerTitle">Transaction Ledger</h2>
           </div>
           <div class="form-row" style="margin-bottom: 10px;">
-            <input type="search" id="ledgerSearch" placeholder="Search store or note..." />
+            <input type="search" id="ledgerSearch" data-i18n-placeholder="searchPlaceholder" placeholder="Search store or note..." />
             <select id="ledgerCatFilter">
-              <option value="all">All Categories</option>
+              <option value="all" data-i18n="allCategories">All Categories</option>
             </select>
           </div>
           <div id="ledgerList" class="tx-list"></div>
@@ -250,26 +249,32 @@
 
         <div class="section-card">
           <div class="section-header">
-            <h2>Offline OCR &amp; Backups</h2>
+            <h2 data-i18n="settingsTitle">Offline OCR, Language &amp; Backups</h2>
           </div>
           <div class="stack-form">
-            <button type="button" class="btn btn-primary btn-full" id="preloadOcrBtn">
+            <button type="button" class="btn btn-primary btn-full" id="preloadOcrBtn" data-i18n="preloadOcrBtn">
               📥 Cache English + Arabic OCR for Offline Use
             </button>
             <span id="preloadOcrStatus" class="muted-text"></span>
 
             <div class="form-row">
-              <button type="button" class="btn btn-secondary" id="exportJsonBtn">Export JSON Backup</button>
-              <button type="button" class="btn btn-secondary" id="exportCsvBtn">Export CSV</button>
+              <button type="button" class="btn btn-secondary" id="exportJsonBtn" data-i18n="exportJsonBtn">Export JSON Backup</button>
+              <button type="button" class="btn btn-secondary" id="exportCsvBtn" data-i18n="exportCsvBtn">Export CSV</button>
             </div>
 
             <label class="btn btn-secondary btn-full">
-              📤 Restore from JSON Backup
+              <span data-i18n="importJsonBtn">📤 Restore from JSON Backup</span>
               <input type="file" id="importJsonInput" accept="application/json,.json" hidden />
             </label>
 
             <div class="form-row">
-              <label>Currency
+              <label><span data-i18n="languageLabel">Language</span>
+                <select id="langSelect">
+                  <option value="en" data-i18n="langOptionEn">English (LTR)</option>
+                  <option value="ar" data-i18n="langOptionAr">العربية (RTL)</option>
+                </select>
+              </label>
+              <label><span data-i18n="currencyLabel">Currency</span>
                 <select id="currencySelect">
                   <option value="EGP">EGP (ج.م)</option>
                   <option value="USD">USD ($)</option>
@@ -287,24 +292,24 @@
     <nav class="bottom-nav" aria-label="Primary navigation">
       <button class="nav-btn active" data-tab="home">
         <span class="nav-icon">🏠</span>
-        <span>Home</span>
+        <span data-i18n="navHome">Home</span>
       </button>
       <button class="nav-btn" data-tab="add">
         <span class="nav-icon">📷</span>
-        <span>Add/Scan</span>
+        <span data-i18n="navAdd">Add/Scan</span>
       </button>
       <button class="nav-btn" data-tab="bills">
         <span class="nav-icon">📅</span>
-        <span>Bills/Save</span>
+        <span data-i18n="navBills">Bills/Save</span>
       </button>
       <button class="nav-btn" data-tab="advisor">
         <span class="nav-icon">✨</span>
-        <span>Advisor</span>
+        <span data-i18n="navAdvisor">Advisor</span>
         <span class="badge hidden" id="advisorBadge">0</span>
       </button>
       <button class="nav-btn" data-tab="ledger">
         <span class="nav-icon">📒</span>
-        <span>Ledger</span>
+        <span data-i18n="navLedger">Ledger</span>
       </button>
     </nav>
   </div>

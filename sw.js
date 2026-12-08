@@ -1,4 +1,4 @@
-const CACHE_NAME = 'masroofy-v1';
+const CACHE_NAME = 'masroofy-v2';
 const OCR_CACHE_NAME = 'masroofy-ocr-v1';
 
 const APP_SHELL = [
@@ -8,6 +8,7 @@ const APP_SHELL = [
   './manifest.json',
   './icons/icon-192.svg',
   './icons/icon-512.svg',
+  './js/i18n.js',
   './js/db.js',
   './js/receipt-parser.js',
   './js/advisor.js',

@@ -26,6 +26,10 @@ body {
   line-height: 1.4;
 }
 
+html[dir="rtl"] body {
+  font-family: "Cairo", "Tajawal", "Segoe UI", Tahoma, Arial, sans-serif;
+}
+
 .app-shell {
   max-width: 540px;
   margin: 0 auto;
@@ -68,6 +72,27 @@ body {
   display: block;
   font-size: 0.72rem;
   color: var(--muted);
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lang-btn {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.lang-btn:active {
+  border-color: var(--primary);
 }
 
 .status-pill {
@@ -306,13 +331,26 @@ body {
 }
 
 .tx-right {
-  text-align: right;
+  text-align: end;
   flex-shrink: 0;
 }
 
 .tx-amount {
   font-weight: 700;
   font-size: 0.9rem;
+  direction: ltr;
+  unicode-bidi: isolate;
+  display: inline-block;
+}
+
+.hero-amount {
+  font-size: 2rem;
+  font-weight: 800;
+  margin: 6px 0 14px;
+  letter-spacing: -0.5px;
+  direction: ltr;
+  text-align: start;
+  unicode-bidi: isolate;
 }
 
 .tx-amount.expense { color: #fda4af; }
@@ -561,7 +599,7 @@ input:focus, select:focus, textarea:focus {
 .badge {
   position: absolute;
   top: 0;
-  right: 16%;
+  inset-inline-end: 16%;
   background: var(--warning);
   color: #0f172a;
   font-size: 0.65rem;
