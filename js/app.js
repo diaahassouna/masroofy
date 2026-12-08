@@ -18,8 +18,19 @@ import {
 } from './db.js';
 import { scanReceiptImage, parseReceiptText, preloadOcrEngine } from './receipt-parser.js';
 import { generateSuggestions, executeApprovedSuggestion } from './advisor.js';
+import {
+  getLang,
+  saveLang,
+  t,
+  getCatName,
+  getAccountName,
+  getPresetLabel,
+  getCurrencyLabel,
+  applyDocumentLanguage
+} from './i18n.js';
 
 const state = {
+  lang: getLang(),
   accounts: [],
   transactions: [],
   recurring: [],
@@ -43,7 +54,10 @@ function showToast(msg) {
 }
 
 function fmtMoney(num) {
-  return Number(num || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return Number(num || 0).toLocaleString(state.lang === 'ar' ? 'ar-EG' : undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
 }
 
 function getCat(id) {
@@ -58,15 +72,7 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-async function refreshData() {
-  state.accounts = await getAll('accounts');
-  state.transactions = (await getAll('transactions')).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || '').localeCompare(a.createdAt || ''));
-  state.recurring = await getAll('recurring');
-  state.savingsGoals = await getAll('savingsGoals');
-  state.budgets = await getAll('budgets');
-  state.currency = await getSetting('currency', 'EGP');
-  state.dismissedAdvisorIds = await getSetting('dismissedAdvisorIds', []);
-
+function recomputeSuggestions() {
   state.suggestions = generateSuggestions({
     accounts: state.accounts,
     transactions: state.transactions,
@@ -74,9 +80,23 @@ async function refreshData() {
     savingsGoals: state.savingsGoals,
     budgets: state.budgets,
     dismissedIds: state.dismissedAdvisorIds,
-    currency: state.currency
+    currency: state.currency,
+    lang: state.lang
   });
+}
 
+async function refreshData() {
+  state.accounts = await getAll('accounts');
+  state.transactions = (await getAll('transactions')).sort(
+    (a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || '').localeCompare(a.createdAt || '')
+  );
+  state.recurring = await getAll('recurring');
+  state.savingsGoals = await getAll('savingsGoals');
+  state.budgets = await getAll('budgets');
+  state.currency = await getSetting('currency', 'EGP');
+  state.dismissedAdvisorIds = await getSetting('dismissedAdvisorIds', []);
+
+  recomputeSuggestions();
   renderAll();
 }
 
@@ -86,25 +106,27 @@ function renderAll() {
   renderBillsAndGoals();
   renderAdvisorAndBudgets();
   renderLedger();
-  $('#currencyBadge').textContent = state.currency;
+  $('#currencyBadge').textContent = getCurrencyLabel(state.currency, state.lang);
   $('#currencySelect').value = state.currency;
+  $('#langSelect').value = state.lang;
 }
 
 function renderHome() {
   const totalBalance = state.accounts.reduce((s, a) => s + a.balance, 0);
   const savingsAcc = state.accounts.find((a) => a.type === 'savings');
   const currentMonth = new Date().toISOString().slice(0, 7);
+  const curLabel = getCurrencyLabel(state.currency, state.lang);
 
   let monthSpent = 0;
   let monthIncome = 0;
-  for (const t of state.transactions) {
-    if ((t.date || '').startsWith(currentMonth)) {
-      if (t.type === 'expense') monthSpent += t.amount;
-      if (t.type === 'income') monthIncome += t.amount;
+  for (const tItem of state.transactions) {
+    if ((tItem.date || '').startsWith(currentMonth)) {
+      if (tItem.type === 'expense') monthSpent += tItem.amount;
+      if (tItem.type === 'income') monthIncome += tItem.amount;
     }
   }
 
-  $('#totalBalance').textContent = `${fmtMoney(totalBalance)} ${state.currency}`;
+  $('#totalBalance').textContent = `${fmtMoney(totalBalance)} ${curLabel}`;
   $('#monthSpent').textContent = `${fmtMoney(monthSpent)}`;
   $('#monthIncome').textContent = `${fmtMoney(monthIncome)}`;
   $('#totalSaved').textContent = `${fmtMoney(savingsAcc?.balance || 0)}`;
@@ -112,27 +134,32 @@ function renderHome() {
   // Accounts strip
   const strip = $('#accountsStrip');
   strip.innerHTML = state.accounts
-    .map(
-      (acc) => `
-      <div class="account-mini" data-edit-acc="${acc.id}" title="Tap to adjust balance">
-        <span class="acc-name">${acc.icon} ${escapeHtml(acc.name)}</span>
-        <span class="acc-bal">${fmtMoney(acc.balance)}</span>
-      </div>`
-    )
+    .map((acc) => {
+      const accName = getAccountName(acc, state.lang);
+      return `
+        <div class="account-mini" data-edit-acc="${acc.id}" title="${escapeHtml(t('tapAdjustBalance', {}, state.lang))}">
+          <span class="acc-name">${acc.icon} ${escapeHtml(accName)}</span>
+          <span class="acc-bal">${fmtMoney(acc.balance)}</span>
+        </div>`;
+    })
     .join('');
 
   strip.querySelectorAll('[data-edit-acc]').forEach((el) => {
     el.addEventListener('click', async () => {
       const acc = state.accounts.find((a) => a.id === el.dataset.editAcc);
       if (!acc) return;
-      const val = prompt(`Set current balance for ${acc.name} (${state.currency}):`, String(acc.balance));
+      const accName = getAccountName(acc, state.lang);
+      const val = prompt(
+        t('setBalancePrompt', { name: accName, currency: curLabel }, state.lang),
+        String(acc.balance)
+      );
       if (val === null) return;
       const num = Number(val);
-      if (!Number.isFinite(num)) return showToast('Invalid amount');
+      if (!Number.isFinite(num)) return showToast(t('invalidAmount', {}, state.lang));
       acc.balance = Math.round(num * 100) / 100;
       await putItem('accounts', acc);
       await refreshData();
-      showToast(`${acc.name} balance updated`);
+      showToast(t('balanceUpdated', { name: accName }, state.lang));
     });
   });
 
@@ -141,8 +168,8 @@ function renderHome() {
   if (state.suggestions.length > 0) {
     banner.classList.remove('hidden');
     banner.innerHTML = `
-      <span>✨ <strong>${state.suggestions.length}</strong> household suggestion(s) waiting for your permission</span>
-      <button class="btn btn-sm btn-primary" data-nav="advisor">Review</button>
+      <span>${t('advisorBanner', { count: state.suggestions.length }, state.lang)}</span>
+      <button class="btn btn-sm btn-primary" data-nav="advisor">${escapeHtml(t('reviewBtn', {}, state.lang))}</button>
     `;
     banner.querySelector('[data-nav]').addEventListener('click', () => switchTab('advisor'));
   } else {
@@ -151,25 +178,27 @@ function renderHome() {
 
   // Quick trivial chips
   const chipsEl = $('#quickChips');
-  chipsEl.innerHTML = QUICK_TRIVIAL_PRESETS.map(
-    (p, idx) => `<button type="button" class="chip-btn" data-preset="${idx}">${p.icon} ${escapeHtml(p.label)} (${p.amount})</button>`
-  ).join('');
+  chipsEl.innerHTML = QUICK_TRIVIAL_PRESETS.map((p, idx) => {
+    const label = getPresetLabel(p, state.lang);
+    return `<button type="button" class="chip-btn" data-preset="${idx}">${p.icon} ${escapeHtml(label)} (${p.amount})</button>`;
+  }).join('');
 
   chipsEl.querySelectorAll('[data-preset]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const preset = QUICK_TRIVIAL_PRESETS[Number(btn.dataset.preset)];
+      const label = getPresetLabel(preset, state.lang);
       await addTransaction({
         type: 'expense',
         amount: preset.amount,
         category: preset.category,
         accountId: 'acc_cash',
-        merchant: preset.label,
-        note: 'Quick trivial log',
+        merchant: label,
+        note: t('quickTrivialNote', {}, state.lang),
         date: new Date().toISOString().slice(0, 10),
         source: 'quick'
       });
       await refreshData();
-      showToast(`Logged ${preset.label} (-${preset.amount} ${state.currency})`);
+      showToast(t('loggedQuick', { label, amount: preset.amount, currency: curLabel }, state.lang));
     });
   });
 
@@ -179,27 +208,32 @@ function renderHome() {
 
 function renderTxList(container, list, allowDelete = true) {
   if (!list.length) {
-    container.innerHTML = `<p class="muted-text">No transactions yet. Tap Add/Scan or a quick chip to log one.</p>`;
+    container.innerHTML = `<p class="muted-text">${escapeHtml(t('noTransactions', {}, state.lang))}</p>`;
     return;
   }
   container.innerHTML = list
-    .map((t) => {
-      const cat = getCat(t.category);
-      const sign = t.type === 'income' ? '+' : t.type === 'transfer' ? '⇄ ' : '-';
-      const acc = state.accounts.find((a) => a.id === t.accountId);
-      const itemSummary = t.items && t.items.length ? ` • ${t.items.length} items` : '';
+    .map((txItem) => {
+      const cat = getCat(txItem.category);
+      const catName = getCatName(cat, state.lang);
+      const sign = txItem.type === 'income' ? '+' : txItem.type === 'transfer' ? '⇄ ' : '-';
+      const acc = state.accounts.find((a) => a.id === txItem.accountId);
+      const accName = acc ? getAccountName(acc, state.lang) : '';
+      const itemSummary =
+        txItem.items && txItem.items.length
+          ? t('itemsCount', { count: txItem.items.length }, state.lang)
+          : '';
       return `
         <div class="tx-item">
           <div class="tx-left">
             <div class="tx-icon">${cat.icon}</div>
             <div style="min-width:0;">
-              <div class="tx-title">${escapeHtml(t.merchant || cat.name)}</div>
-              <div class="tx-meta">${escapeHtml(t.date)} • ${escapeHtml(cat.name)} • ${escapeHtml(acc?.name || '')}${itemSummary}</div>
+              <div class="tx-title">${escapeHtml(txItem.merchant || catName)}</div>
+              <div class="tx-meta">${escapeHtml(txItem.date)} • ${escapeHtml(catName)} • ${escapeHtml(accName)}${escapeHtml(itemSummary)}</div>
             </div>
           </div>
           <div class="tx-right">
-            <div class="tx-amount ${t.type}">${sign}${fmtMoney(t.amount)}</div>
-            ${allowDelete ? `<button class="del-btn" data-del-tx="${t.id}">Delete</button>` : ''}
+            <div class="tx-amount ${txItem.type}">${sign}${fmtMoney(txItem.amount)}</div>
+            ${allowDelete ? `<button class="del-btn" data-del-tx="${txItem.id}">${escapeHtml(t('deleteBtn', {}, state.lang))}</button>` : ''}
           </div>
         </div>
       `;
@@ -209,10 +243,10 @@ function renderTxList(container, list, allowDelete = true) {
   if (allowDelete) {
     container.querySelectorAll('[data-del-tx]').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        if (!confirm('Delete this transaction and reverse its balance change?')) return;
+        if (!confirm(t('confirmDeleteTx', {}, state.lang))) return;
         await removeTransaction(btn.dataset.delTx);
         await refreshData();
-        showToast('Transaction deleted');
+        showToast(t('txDeleted', {}, state.lang));
       });
     });
   }
@@ -226,17 +260,29 @@ function renderFormOptions() {
     if (state.txType === 'transfer') return c.id === 'savings_transfer';
     return c.type === 'expense';
   })
-    .map((c) => `<option value="${c.id}">${c.icon} ${escapeHtml(c.name)}</option>`)
+    .map((c) => `<option value="${c.id}">${c.icon} ${escapeHtml(getCatName(c, state.lang))}</option>`)
     .join('');
   if (prevCat && [...catSelect.options].some((o) => o.value === prevCat)) {
     catSelect.value = prevCat;
   }
 
-  const accOptions = state.accounts.map((a) => `<option value="${a.id}">${a.icon} ${escapeHtml(a.name)} (${fmtMoney(a.balance)})</option>`).join('');
+  const accOptions = state.accounts
+    .map((a) => `<option value="${a.id}">${a.icon} ${escapeHtml(getAccountName(a, state.lang))} (${fmtMoney(a.balance)})</option>`)
+    .join('');
   $('#txAccount').innerHTML = accOptions;
   $('#txToAccount').innerHTML = accOptions;
   $('#txToAccount').value = 'acc_savings';
   $('#billAccount').innerHTML = accOptions;
+
+  const billCatSelect = $('#billCategory');
+  const prevBillCat = billCatSelect.value || 'rent_installments';
+  billCatSelect.innerHTML = ['rent_installments', 'utilities', 'telecom']
+    .map((id) => {
+      const c = getCat(id);
+      return `<option value="${c.id}">${c.icon} ${escapeHtml(getCatName(c, state.lang))}</option>`;
+    })
+    .join('');
+  billCatSelect.value = prevBillCat;
 
   if (!$('#txDate').value) {
     $('#txDate').value = new Date().toISOString().slice(0, 10);
@@ -244,40 +290,43 @@ function renderFormOptions() {
 
   const filterSelect = $('#ledgerCatFilter');
   const prevFilter = filterSelect.value || 'all';
-  filterSelect.innerHTML = `<option value="all">All Categories</option>` + CATEGORIES.map((c) => `<option value="${c.id}">${c.icon} ${escapeHtml(c.name)}</option>`).join('');
+  filterSelect.innerHTML =
+    `<option value="all">${escapeHtml(t('allCategories', {}, state.lang))}</option>` +
+    CATEGORIES.map((c) => `<option value="${c.id}">${c.icon} ${escapeHtml(getCatName(c, state.lang))}</option>`).join('');
   filterSelect.value = prevFilter;
 }
 
 function renderBillsAndGoals() {
   const currentMonth = new Date().toISOString().slice(0, 7);
   const todayDay = new Date().getDate();
+  const curLabel = getCurrencyLabel(state.currency, state.lang);
 
   const billsList = $('#billsList');
   if (!state.recurring.length) {
-    billsList.innerHTML = `<p class="muted-text">No monthly bills added yet (e.g., Rent, Installments, Internet). Tap "+ Add Bill" above.</p>`;
+    billsList.innerHTML = `<p class="muted-text">${escapeHtml(t('noBills', {}, state.lang))}</p>`;
   } else {
     billsList.innerHTML = state.recurring
       .map((b) => {
         const isPaid = b.lastPaidMonth === currentMonth;
         const isOverdue = !isPaid && b.dueDay < todayDay;
         const statusPill = isPaid
-          ? `<span class="pill paid">Paid</span>`
+          ? `<span class="pill paid">${escapeHtml(t('statusPaid', {}, state.lang))}</span>`
           : isOverdue
-          ? `<span class="pill overdue">Overdue (Day ${b.dueDay})</span>`
-          : `<span class="pill due">Due Day ${b.dueDay}</span>`;
+          ? `<span class="pill overdue">${escapeHtml(t('statusOverdue', { day: b.dueDay }, state.lang))}</span>`
+          : `<span class="pill due">${escapeHtml(t('statusDue', { day: b.dueDay }, state.lang))}</span>`;
 
         return `
           <div class="item-card">
             <div class="item-card-top">
               <div>
                 <strong>${escapeHtml(b.name)}</strong>
-                <div class="tx-meta">${fmtMoney(b.amount)} ${state.currency}</div>
+                <div class="tx-meta">${fmtMoney(b.amount)} ${escapeHtml(curLabel)}</div>
               </div>
               ${statusPill}
             </div>
             <div class="item-card-actions">
-              ${!isPaid ? `<button class="btn btn-sm btn-primary" data-pay-bill="${b.id}">Approve &amp; Pay</button>` : ''}
-              <button class="btn btn-sm btn-danger" data-del-bill="${b.id}">Remove</button>
+              ${!isPaid ? `<button class="btn btn-sm btn-primary" data-pay-bill="${b.id}">${escapeHtml(t('approveAndPay', {}, state.lang))}</button>` : ''}
+              <button class="btn btn-sm btn-danger" data-del-bill="${b.id}">${escapeHtml(t('removeBtn', {}, state.lang))}</button>
             </div>
           </div>
         `;
@@ -288,7 +337,7 @@ function renderBillsAndGoals() {
       btn.addEventListener('click', async () => {
         await payRecurringBill(btn.dataset.payBill);
         await refreshData();
-        showToast('Bill paid and logged');
+        showToast(t('billPaidToast', {}, state.lang));
       });
     });
 
@@ -296,14 +345,14 @@ function renderBillsAndGoals() {
       btn.addEventListener('click', async () => {
         await deleteItem('recurring', btn.dataset.delBill);
         await refreshData();
-        showToast('Monthly bill removed');
+        showToast(t('billRemovedToast', {}, state.lang));
       });
     });
   }
 
   const goalsList = $('#goalsList');
   if (!state.savingsGoals.length) {
-    goalsList.innerHTML = `<p class="muted-text">No savings goals yet. Tap "+ New Goal" to start saving.</p>`;
+    goalsList.innerHTML = `<p class="muted-text">${escapeHtml(t('noGoals', {}, state.lang))}</p>`;
   } else {
     goalsList.innerHTML = state.savingsGoals
       .map((g) => {
@@ -315,10 +364,10 @@ function renderBillsAndGoals() {
               <span class="tx-meta">${pct}%</span>
             </div>
             <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
-            <div class="tx-meta">${fmtMoney(g.currentAmount)} / ${fmtMoney(g.targetAmount)} ${state.currency}</div>
+            <div class="tx-meta">${fmtMoney(g.currentAmount)} / ${fmtMoney(g.targetAmount)} ${escapeHtml(curLabel)}</div>
             <div class="item-card-actions">
-              <button class="btn btn-sm btn-primary" data-add-goal="${g.id}">+ Add Savings</button>
-              <button class="btn btn-sm btn-danger" data-del-goal="${g.id}">Remove</button>
+              <button class="btn btn-sm btn-primary" data-add-goal="${g.id}">${escapeHtml(t('addSavingsBtn', {}, state.lang))}</button>
+              <button class="btn btn-sm btn-danger" data-del-goal="${g.id}">${escapeHtml(t('removeBtn', {}, state.lang))}</button>
             </div>
           </div>
         `;
@@ -327,13 +376,13 @@ function renderBillsAndGoals() {
 
     goalsList.querySelectorAll('[data-add-goal]').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        const amtStr = prompt(`How much to transfer to this goal (${state.currency})?`, '500');
+        const amtStr = prompt(t('goalContributePrompt', { currency: curLabel }, state.lang), '500');
         if (!amtStr) return;
         const amt = Number(amtStr);
-        if (!Number.isFinite(amt) || amt <= 0) return showToast('Invalid amount');
+        if (!Number.isFinite(amt) || amt <= 0) return showToast(t('invalidAmount', {}, state.lang));
         await contributeToGoal(btn.dataset.addGoal, amt, 'acc_cash');
         await refreshData();
-        showToast(`Saved ${fmtMoney(amt)} ${state.currency}!`);
+        showToast(t('goalSavedToast', { amount: fmtMoney(amt), currency: curLabel }, state.lang));
       });
     });
 
@@ -347,6 +396,7 @@ function renderBillsAndGoals() {
 }
 
 function renderAdvisorAndBudgets() {
+  const curLabel = getCurrencyLabel(state.currency, state.lang);
   const badge = $('#advisorBadge');
   if (state.suggestions.length > 0) {
     badge.textContent = String(state.suggestions.length);
@@ -357,7 +407,7 @@ function renderAdvisorAndBudgets() {
 
   const advisorList = $('#advisorList');
   if (!state.suggestions.length) {
-    advisorList.innerHTML = `<p class="muted-text">All caught up! No pending household suggestions right now.</p>`;
+    advisorList.innerHTML = `<p class="muted-text">${escapeHtml(t('noSuggestions', {}, state.lang))}</p>`;
   } else {
     advisorList.innerHTML = state.suggestions
       .map(
@@ -369,7 +419,7 @@ function renderAdvisorAndBudgets() {
           <p class="muted-text" style="margin:0;">${escapeHtml(s.description)}</p>
           <div class="item-card-actions">
             <button class="btn btn-sm btn-primary" data-approve-sug="${i}">${escapeHtml(s.actionLabel)}</button>
-            <button class="btn btn-sm btn-secondary" data-dismiss-sug="${s.id}">Dismiss</button>
+            <button class="btn btn-sm btn-secondary" data-dismiss-sug="${s.id}">${escapeHtml(t('dismissBtn', {}, state.lang))}</button>
           </div>
         </div>
       `
@@ -381,7 +431,7 @@ function renderAdvisorAndBudgets() {
         const sug = state.suggestions[Number(btn.dataset.approveSug)];
         await executeApprovedSuggestion(sug);
         await refreshData();
-        showToast('Approved & applied!');
+        showToast(t('approvedToast', {}, state.lang));
       });
     });
 
@@ -390,7 +440,7 @@ function renderAdvisorAndBudgets() {
         const updated = [...state.dismissedAdvisorIds, btn.dataset.dismissSug];
         await setSetting('dismissedAdvisorIds', updated);
         await refreshData();
-        showToast('Suggestion dismissed');
+        showToast(t('dismissedToast', {}, state.lang));
       });
     });
   }
@@ -398,9 +448,9 @@ function renderAdvisorAndBudgets() {
   // Category Budgets
   const currentMonth = new Date().toISOString().slice(0, 7);
   const spentByCat = {};
-  for (const t of state.transactions) {
-    if ((t.date || '').startsWith(currentMonth) && t.type === 'expense') {
-      spentByCat[t.category] = (spentByCat[t.category] || 0) + t.amount;
+  for (const tItem of state.transactions) {
+    if ((tItem.date || '').startsWith(currentMonth) && tItem.type === 'expense') {
+      spentByCat[tItem.category] = (spentByCat[tItem.category] || 0) + tItem.amount;
     }
   }
 
@@ -408,14 +458,15 @@ function renderAdvisorAndBudgets() {
   budgetsList.innerHTML = state.budgets
     .map((b) => {
       const cat = getCat(b.category);
+      const catName = getCatName(cat, state.lang);
       const spent = spentByCat[b.category] || 0;
       const pct = b.limit > 0 ? Math.min(100, Math.round((spent / b.limit) * 100)) : 0;
       const over = spent > b.limit;
       return `
         <div class="item-card" data-edit-budget="${b.category}" style="cursor:pointer;">
           <div class="item-card-top">
-            <span>${cat.icon} <strong>${escapeHtml(cat.name)}</strong></span>
-            <span class="tx-meta">${fmtMoney(spent)} / ${fmtMoney(b.limit)} ${state.currency}</span>
+            <span>${cat.icon} <strong>${escapeHtml(catName)}</strong></span>
+            <span class="tx-meta">${fmtMoney(spent)} / ${fmtMoney(b.limit)} ${escapeHtml(curLabel)}</span>
           </div>
           <div class="progress-track">
             <div class="progress-fill ${over ? 'over' : ''}" style="width:${pct}%"></div>
@@ -429,14 +480,18 @@ function renderAdvisorAndBudgets() {
     el.addEventListener('click', async () => {
       const catId = el.dataset.editBudget;
       const cat = getCat(catId);
+      const catName = getCatName(cat, state.lang);
       const existing = state.budgets.find((b) => b.category === catId);
-      const val = prompt(`Monthly budget limit for ${cat.name} (${state.currency}):`, String(existing?.limit || 1000));
+      const val = prompt(
+        t('budgetPrompt', { category: catName, currency: curLabel }, state.lang),
+        String(existing?.limit || 1000)
+      );
       if (val === null) return;
       const num = Number(val);
-      if (!Number.isFinite(num) || num < 0) return showToast('Invalid budget');
+      if (!Number.isFinite(num) || num < 0) return showToast(t('invalidBudget', {}, state.lang));
       await putItem('budgets', { category: catId, limit: Math.round(num * 100) / 100 });
       await refreshData();
-      showToast('Budget updated');
+      showToast(t('budgetUpdatedToast', {}, state.lang));
     });
   });
 }
@@ -445,10 +500,10 @@ function renderLedger() {
   const query = ($('#ledgerSearch').value || '').trim().toLowerCase();
   const catFilter = $('#ledgerCatFilter').value || 'all';
 
-  const filtered = state.transactions.filter((t) => {
-    if (catFilter !== 'all' && t.category !== catFilter) return false;
+  const filtered = state.transactions.filter((txItem) => {
+    if (catFilter !== 'all' && txItem.category !== catFilter) return false;
     if (query) {
-      const hay = `${t.merchant} ${t.note} ${t.date}`.toLowerCase();
+      const hay = `${txItem.merchant} ${txItem.note} ${txItem.date}`.toLowerCase();
       if (!hay.includes(query)) return false;
     }
     return true;
@@ -477,14 +532,16 @@ function applyParsedReceipt(parsed) {
 
   if (state.pendingReceiptItems.length > 0) {
     itemsBox.innerHTML =
-      `<strong>Detected ${state.pendingReceiptItems.length} item(s):</strong><br>` +
+      `<strong>${escapeHtml(t('detectedItems', { count: state.pendingReceiptItems.length }, state.lang))}</strong><br>` +
       state.pendingReceiptItems
         .slice(0, 8)
         .map((it) => `• ${escapeHtml(it.name)} — ${fmtMoney(it.price)}`)
         .join('<br>') +
-      (state.pendingReceiptItems.length > 8 ? `<br>...and ${state.pendingReceiptItems.length - 8} more` : '');
+      (state.pendingReceiptItems.length > 8
+        ? `<br>${escapeHtml(t('andMoreItems', { count: state.pendingReceiptItems.length - 8 }, state.lang))}`
+        : '');
   } else {
-    itemsBox.textContent = 'Review store, date & total below, then tap Save Transaction.';
+    itemsBox.textContent = t('reviewParsedHint', {}, state.lang);
   }
 }
 
@@ -500,14 +557,31 @@ function updateNetworkBadge() {
   const txt = $('#networkText');
   if (navigator.onLine) {
     pill.classList.remove('offline');
-    txt.textContent = 'Online (Offline Ready)';
+    txt.textContent = t('networkOnline', {}, state.lang);
   } else {
     pill.classList.add('offline');
-    txt.textContent = 'Offline Mode';
+    txt.textContent = t('networkOffline', {}, state.lang);
   }
 }
 
+function setLanguage(newLang) {
+  state.lang = saveLang(newLang);
+  applyDocumentLanguage(state.lang);
+  updateNetworkBadge();
+  recomputeSuggestions();
+  renderAll();
+  showToast(t('langChangedToast', {}, state.lang));
+}
+
 function bindEvents() {
+  // Language switcher (topbar + settings)
+  $('#langToggleBtn').addEventListener('click', () => {
+    setLanguage(state.lang === 'ar' ? 'en' : 'ar');
+  });
+  $('#langSelect').addEventListener('change', (e) => {
+    setLanguage(e.target.value);
+  });
+
   // Navigation
   document.querySelectorAll('.nav-btn[data-tab]').forEach((btn) => {
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));
@@ -547,7 +621,7 @@ function bindEvents() {
     $('#receiptPreviewBox').classList.add('hidden');
     state.pendingReceiptItems = [];
     await refreshData();
-    showToast('Transaction saved!');
+    showToast(t('txSavedToast', {}, state.lang));
     switchTab('home');
   });
 
@@ -563,11 +637,16 @@ function bindEvents() {
         statusText.textContent = msg;
       });
       applyParsedReceipt(parsed);
-      statusText.textContent = `Parsed: ${parsed.merchant} (${fmtMoney(parsed.total)} ${state.currency})`;
-      showToast('Receipt scanned! Review & save.');
+      const curLabel = getCurrencyLabel(state.currency, state.lang);
+      statusText.textContent = t(
+        'parsedStatus',
+        { merchant: parsed.merchant, total: fmtMoney(parsed.total), currency: curLabel },
+        state.lang
+      );
+      showToast(t('receiptScannedToast', {}, state.lang));
     } catch (err) {
-      statusText.textContent = err.message || 'Could not scan receipt.';
-      showToast('OCR error — check text or enter manually');
+      statusText.textContent = err.message || t('ocrErrorDefault', {}, state.lang);
+      showToast(t('ocrErrorToast', {}, state.lang));
     } finally {
       e.target.value = '';
     }
@@ -582,7 +661,7 @@ function bindEvents() {
     if (!text.trim()) return;
     const parsed = parseReceiptText(text);
     applyParsedReceipt(parsed);
-    showToast(`Parsed ${parsed.merchant}`);
+    showToast(t('parsedToast', { merchant: parsed.merchant }, state.lang));
   });
 
   // Bills & Goals forms
@@ -599,7 +678,7 @@ function bindEvents() {
     e.target.reset();
     $('#billForm').classList.add('hidden');
     await refreshData();
-    showToast('Monthly bill added');
+    showToast(t('billAddedToast', {}, state.lang));
   });
 
   $('#toggleAddGoalBtn').addEventListener('click', () => $('#goalForm').classList.toggle('hidden'));
@@ -613,7 +692,7 @@ function bindEvents() {
     e.target.reset();
     $('#goalForm').classList.add('hidden');
     await refreshData();
-    showToast('Savings goal created');
+    showToast(t('goalCreatedToast', {}, state.lang));
   });
 
   // Ledger filters
@@ -625,10 +704,10 @@ function bindEvents() {
     const st = $('#preloadOcrStatus');
     try {
       await preloadOcrEngine((msg) => (st.textContent = msg));
-      showToast('Offline OCR cached!');
+      showToast(t('ocrCachedToast', {}, state.lang));
     } catch (err) {
       st.textContent = err.message;
-      showToast('Connect to internet once to cache OCR');
+      showToast(t('ocrConnectToast', {}, state.lang));
     }
   });
 
@@ -646,21 +725,21 @@ function bindEvents() {
   // Export CSV
   $('#exportCsvBtn').addEventListener('click', () => {
     const rows = [['Date', 'Type', 'Category', 'Merchant', 'Amount', 'Currency', 'Account', 'Note']];
-    for (const t of state.transactions) {
-      const cat = getCat(t.category);
-      const acc = state.accounts.find((a) => a.id === t.accountId);
+    for (const txItem of state.transactions) {
+      const cat = getCat(txItem.category);
+      const acc = state.accounts.find((a) => a.id === txItem.accountId);
       rows.push([
-        t.date,
-        t.type,
-        cat.name,
-        `"${(t.merchant || '').replace(/"/g, '""')}"`,
-        t.amount,
+        txItem.date,
+        txItem.type,
+        getCatName(cat, state.lang),
+        `"${(txItem.merchant || '').replace(/"/g, '""')}"`,
+        txItem.amount,
         state.currency,
-        `"${(acc?.name || '').replace(/"/g, '""')}"`,
-        `"${(t.note || '').replace(/"/g, '""')}"`
+        `"${(acc ? getAccountName(acc, state.lang) : '').replace(/"/g, '""')}"`,
+        `"${(txItem.note || '').replace(/"/g, '""')}"`
       ]);
     }
-    const csv = rows.map((r) => r.join(',')).join('\n');
+    const csv = '\uFEFF' + rows.map((r) => r.join(',')).join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -677,9 +756,9 @@ function bindEvents() {
       const text = await file.text();
       await importAllData(JSON.parse(text));
       await refreshData();
-      showToast('Backup restored!');
+      showToast(t('backupRestoredToast', {}, state.lang));
     } catch {
-      showToast('Invalid backup file');
+      showToast(t('invalidBackupToast', {}, state.lang));
     } finally {
       e.target.value = '';
     }
@@ -689,7 +768,7 @@ function bindEvents() {
   $('#currencySelect').addEventListener('change', async (e) => {
     await setSetting('currency', e.target.value);
     await refreshData();
-    showToast(`Currency set to ${e.target.value}`);
+    showToast(t('currencySetToast', { currency: e.target.value }, state.lang));
   });
 
   window.addEventListener('online', updateNetworkBadge);
@@ -700,6 +779,7 @@ async function init() {
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
+  applyDocumentLanguage(state.lang);
   updateNetworkBadge();
   await seedIfEmpty();
   bindEvents();

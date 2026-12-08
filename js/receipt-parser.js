@@ -4,6 +4,8 @@
  * Works offline once Tesseract.js + eng/ara traineddata are cached by sw.js.
  */
 
+import { t } from './i18n.js';
+
 const TESSERACT_CDN = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
 
 const STORE_PATTERNS = [
@@ -92,7 +94,7 @@ async function ensureTesseractLoaded() {
     script.src = TESSERACT_CDN;
     script.async = true;
     script.onload = resolve;
-    script.onerror = () => reject(new Error('OCR engine unavailable offline. Connect once to cache English + Arabic OCR.'));
+    script.onerror = () => reject(new Error(t('ocrUnavailableOffline')));
     document.head.appendChild(script);
   });
   return window.Tesseract;
@@ -102,9 +104,9 @@ async function ensureTesseractLoaded() {
  * Preload and cache Tesseract.js + English & Arabic models for offline use.
  */
 export async function preloadOcrEngine(onStatus = () => {}) {
-  onStatus('Loading OCR engine...');
+  onStatus(t('ocrLoadingEngine'));
   const Tesseract = await ensureTesseractLoaded();
-  onStatus('Downloading & caching English + Arabic models...');
+  onStatus(t('ocrDownloadingModels'));
   const worker = await Tesseract.createWorker('eng+ara', 1, {
     logger: (m) => {
       if (m.status) {
@@ -114,22 +116,22 @@ export async function preloadOcrEngine(onStatus = () => {}) {
     }
   });
   await worker.terminate();
-  onStatus('Offline OCR ready (English + Arabic cached)');
+  onStatus(t('ocrReady'));
 }
 
 /**
  * Run OCR on a receipt image file and parse its contents.
  */
 export async function scanReceiptImage(file, onProgress = () => {}) {
-  onProgress('Enhancing receipt image...');
+  onProgress(t('ocrEnhancing'));
   const processedDataUrl = await preprocessReceiptImage(file);
 
-  onProgress('Starting offline OCR...');
+  onProgress(t('ocrStarting'));
   const Tesseract = await ensureTesseractLoaded();
   const worker = await Tesseract.createWorker('eng+ara', 1, {
     logger: (m) => {
       if (m.status === 'recognizing text') {
-        onProgress(`Reading receipt... ${Math.round((m.progress || 0) * 100)}%`);
+        onProgress(t('ocrReading', { pct: Math.round((m.progress || 0) * 100) }));
       } else if (m.status) {
         onProgress(m.status);
       }
@@ -234,7 +236,7 @@ export function parseReceiptText(rawText) {
   }
 
   return {
-    merchant: merchant || 'Supermarket Receipt',
+    merchant: merchant || t('supermarketReceiptDefault'),
     category,
     total: total || 0,
     date,

@@ -1,4 +1,5 @@
 import { CATEGORIES, addTransaction, payRecurringBill, contributeToGoal, putItem } from './db.js';
+import { t, getCatName, getAccountName, getCurrencyLabel } from './i18n.js';
 
 /**
  * Generate permission-based household suggestions.
@@ -11,12 +12,14 @@ export function generateSuggestions({
   savingsGoals = [],
   budgets = [],
   dismissedIds = [],
-  currency = 'EGP'
+  currency = 'EGP',
+  lang = 'en'
 }) {
   const suggestions = [];
   const now = new Date();
   const currentMonth = now.toISOString().slice(0, 7);
   const todayDay = now.getDate();
+  const curLabel = getCurrencyLabel(currency, lang);
 
   // 1. Due or upcoming monthly bills (within 5 days or overdue this month)
   for (const bill of recurring) {
@@ -26,14 +29,20 @@ export function generateSuggestions({
     if (dismissedIds.includes(suggestionId)) continue;
 
     if (diff <= 5) {
-      const statusText = diff < 0 ? `overdue by ${Math.abs(diff)} day(s)` : diff === 0 ? 'due today' : `due in ${diff} day(s)`;
+      const statusText =
+        diff < 0
+          ? t('sugOverdueBy', { days: Math.abs(diff) }, lang)
+          : diff === 0
+          ? t('sugDueToday', {}, lang)
+          : t('sugDueIn', { days: diff }, lang);
+      const amtStr = bill.amount.toLocaleString();
       suggestions.push({
         id: suggestionId,
         type: 'pay_bill',
         priority: diff <= 0 ? 'high' : 'medium',
-        title: `Pay ${bill.name}`,
-        description: `${bill.name} (${bill.amount.toLocaleString()} ${currency}) is ${statusText}. Approve to log this expense and update your balance?`,
-        actionLabel: `Approve & Pay ${bill.amount.toLocaleString()} ${currency}`,
+        title: t('sugPayBillTitle', { name: bill.name }, lang),
+        description: t('sugPayBillDesc', { name: bill.name, amount: amtStr, currency: curLabel, status: statusText }, lang),
+        actionLabel: t('sugPayBillAction', { amount: amtStr, currency: curLabel }, lang),
         payload: { billId: bill.id }
       });
     }
@@ -61,9 +70,13 @@ export function generateSuggestions({
       id: trivialId,
       type: 'adjust_budget',
       priority: 'medium',
-      title: 'Organize Small Daily Spending',
-      description: `Coffee, snacks & trivial expenses reached ${smallSpend.toLocaleString()} ${currency} this month. Would you like to set a tighter ${recommendedCap.toLocaleString()} ${currency} pocket budget?`,
-      actionLabel: 'Approve Budget Cap',
+      title: t('sugTrivialTitle', {}, lang),
+      description: t(
+        'sugTrivialDesc',
+        { spent: smallSpend.toLocaleString(), cap: recommendedCap.toLocaleString(), currency: curLabel },
+        lang
+      ),
+      actionLabel: t('sugTrivialAction', {}, lang),
       payload: { category: 'trivial', newLimit: Math.max(200, recommendedCap) }
     });
   }
@@ -77,14 +90,24 @@ export function generateSuggestions({
 
     if (spent > b.limit) {
       const cat = CATEGORIES.find((c) => c.id === b.category);
+      const catName = cat ? getCatName(cat, lang) : b.category;
       const nextLimit = Math.ceil((spent * 1.1) / 100) * 100;
       suggestions.push({
         id: sugId,
         type: 'adjust_budget',
         priority: 'medium',
-        title: `${cat?.name || b.category} Over Budget`,
-        description: `You spent ${spent.toLocaleString()} ${currency} vs your ${b.limit.toLocaleString()} ${currency} limit. Increase limit to ${nextLimit.toLocaleString()} ${currency} to keep your plan realistic?`,
-        actionLabel: `Approve ${nextLimit.toLocaleString()} ${currency}`,
+        title: t('sugBudgetOverTitle', { category: catName }, lang),
+        description: t(
+          'sugBudgetOverDesc',
+          {
+            spent: spent.toLocaleString(),
+            limit: b.limit.toLocaleString(),
+            nextLimit: nextLimit.toLocaleString(),
+            currency: curLabel
+          },
+          lang
+        ),
+        actionLabel: t('sugBudgetOverAction', { nextLimit: nextLimit.toLocaleString(), currency: curLabel }, lang),
         payload: { category: b.category, newLimit: nextLimit }
       });
     }
@@ -104,13 +127,26 @@ export function generateSuggestions({
     if (suggestedSave >= 200) {
       const topGoal = savingsGoals.find((g) => g.currentAmount < g.targetAmount);
       const sourceAcc = liquidAccounts.sort((a, b) => b.balance - a.balance)[0];
+      const accName = sourceAcc ? getAccountName(sourceAcc, lang) : lang === 'ar' ? 'المحفظة النقدية' : 'Cash';
       suggestions.push({
         id: saveSugId,
         type: topGoal ? 'contribute_goal' : 'transfer_savings',
         priority: 'low',
-        title: topGoal ? `Boost "${topGoal.name}" Savings` : 'Move Surplus to Savings Vault',
-        description: `After covering unpaid monthly bills (${unpaidBillsTotal.toLocaleString()} ${currency}), you have ${surplus.toLocaleString()} ${currency} available. Move ${suggestedSave.toLocaleString()} ${currency} from ${sourceAcc?.name || 'Cash'} to savings?`,
-        actionLabel: `Approve Save ${suggestedSave.toLocaleString()} ${currency}`,
+        title: topGoal
+          ? t('sugBoostGoalTitle', { name: topGoal.name }, lang)
+          : t('sugTransferVaultTitle', {}, lang),
+        description: t(
+          'sugSaveSurplusDesc',
+          {
+            bills: unpaidBillsTotal.toLocaleString(),
+            surplus: surplus.toLocaleString(),
+            amount: suggestedSave.toLocaleString(),
+            currency: curLabel,
+            account: accName
+          },
+          lang
+        ),
+        actionLabel: t('sugSaveSurplusAction', { amount: suggestedSave.toLocaleString(), currency: curLabel }, lang),
         payload: {
           amount: suggestedSave,
           fromAccountId: sourceAcc?.id || 'acc_cash',

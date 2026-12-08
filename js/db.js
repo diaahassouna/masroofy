@@ -23,12 +23,12 @@ export const CATEGORIES = [
 ];
 
 export const QUICK_TRIVIAL_PRESETS = [
-  { label: 'Coffee', amount: 45, category: 'coffee_snacks', icon: '☕' },
-  { label: 'Metro / Bus', amount: 15, category: 'transport', icon: '🚇' },
-  { label: 'Water / Snack', amount: 20, category: 'trivial', icon: '🥤' },
-  { label: 'Microbus / TukTuk', amount: 25, category: 'transport', icon: '🚐' },
-  { label: 'Tip / Parking', amount: 20, category: 'trivial', icon: '🅿️' },
-  { label: 'Bread / Bakery', amount: 30, category: 'groceries', icon: '🥖' }
+  { label: 'Coffee', labelAr: 'قهوة', amount: 45, category: 'coffee_snacks', icon: '☕' },
+  { label: 'Metro / Bus', labelAr: 'مترو / أتوبيس', amount: 15, category: 'transport', icon: '🚇' },
+  { label: 'Water / Snack', labelAr: 'مياه / سناكس', amount: 20, category: 'trivial', icon: '🥤' },
+  { label: 'Microbus / TukTuk', labelAr: 'ميكروباص / توك توك', amount: 25, category: 'transport', icon: '🚐' },
+  { label: 'Tip / Parking', labelAr: 'إكرامية / ركنة', amount: 20, category: 'trivial', icon: '🅿️' },
+  { label: 'Bread / Bakery', labelAr: 'عيش / مخبوزات', amount: 30, category: 'groceries', icon: '🥖' }
 ];
 
 let dbPromise = null;
@@ -121,9 +121,9 @@ export async function seedIfEmpty() {
   const accounts = await getAll('accounts');
   if (accounts.length === 0) {
     const defaults = [
-      { id: 'acc_cash', name: 'Cash Wallet', icon: '💵', balance: 0, type: 'cash' },
-      { id: 'acc_bank', name: 'Bank / Card', icon: '💳', balance: 0, type: 'bank' },
-      { id: 'acc_savings', name: 'Savings Vault', icon: '🏦', balance: 0, type: 'savings' }
+      { id: 'acc_cash', name: 'Cash Wallet', nameAr: 'المحفظة النقدية', icon: '💵', balance: 0, type: 'cash' },
+      { id: 'acc_bank', name: 'Bank / Card', nameAr: 'البنك / البطاقة', icon: '💳', balance: 0, type: 'bank' },
+      { id: 'acc_savings', name: 'Savings Vault', nameAr: 'حصالة الادخار', icon: '🏦', balance: 0, type: 'savings' }
     ];
     for (const acc of defaults) {
       await putItem('accounts', acc);
